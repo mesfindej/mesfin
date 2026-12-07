@@ -1,0 +1,6 @@
+{
+  "name": "Daro Lebu TVET",
+  "description": "Daro Lebu TVET College Attendance Management System with role-based access control for Administrators, Trainers, Trainees, and Staff.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

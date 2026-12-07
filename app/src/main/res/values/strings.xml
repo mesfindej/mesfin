@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Daro Lebu TVET</string>
+    <string name="college_full_name">Daro Lebu TVET College</string>
+    <string name="system_subtitle">Attendance Management System</string>
+    <string name="first_run_title">Initialize College Administrator</string>
+    <string name="first_run_subtitle">Set up the primary administrator account to configure departments, staff, trainees, and daily attendance.</string>
+    <string name="sign_in_title">Campus Portal Sign In</string>
+    <string name="sign_in_button">Sign In</string>
+    <string name="sign_out_button">Sign Out</string>
+    <string name="register_tab">Self-Register</string>
+    <string name="login_tab">Sign In</string>
+    <string name="morning_session">Morning Session</string>
+    <string name="afternoon_session">Afternoon Session</string>
+    <string name="no_records_title">No Attendance Records Yet</string>
+    <string name="no_records_subtitle">Daily morning and afternoon attendance submissions will appear here.</string>
+</resources>

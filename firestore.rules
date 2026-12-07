@@ -1,0 +1,473 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 5 && email.size() <= 160 && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidRole(role) {
+      return role in ['ADMIN', 'TRAINER', 'TRAINEE', 'OTHER_USER'];
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'mesfindejene94@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidAdminMarker(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidEmail(data.email) &&
+             data.grantedByUid is string && data.grantedByUid.size() >= 1 && data.grantedByUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidUser(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+             isValidEmail(data.email) &&
+             data.staffOrStudentId is string && data.staffOrStudentId.size() >= 3 && data.staffOrStudentId.size() <= 64 &&
+             isValidRole(data.role) &&
+             data.department is string && data.department.size() >= 2 && data.department.size() <= 100 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+             data.active is bool &&
+             data.canSubmitAttendance is bool &&
+             data.canViewReports is bool &&
+             (!('inviteId' in data) || (data.inviteId is string && data.inviteId.size() <= 128)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPreRegistration(data) {
+      return isValidEmail(data.email) &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+             data.staffOrStudentId is string && data.staffOrStudentId.size() >= 3 && data.staffOrStudentId.size() <= 64 &&
+             isValidRole(data.role) &&
+             data.department is string && data.department.size() >= 2 && data.department.size() <= 100 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+             data.active is bool &&
+             data.canSubmitAttendance is bool &&
+             data.canViewReports is bool &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCollegeClass(data) {
+      return data.classCode is string && data.classCode.size() >= 2 && data.classCode.size() <= 40 &&
+             data.className is string && data.className.size() >= 2 && data.className.size() <= 120 &&
+             data.department is string && data.department.size() >= 2 && data.department.size() <= 100 &&
+             data.academicTerm is string && data.academicTerm.size() >= 2 && data.academicTerm.size() <= 60 &&
+             data.scheduleText is string && data.scheduleText.size() >= 2 && data.scheduleText.size() <= 120 &&
+             (!('trainerId' in data) || (data.trainerId is string && data.trainerId.size() <= 128)) &&
+             data.trainerName is string && data.trainerName.size() >= 2 && data.trainerName.size() <= 120 &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEnrollment(data) {
+      return isValidId(data.classId) &&
+             data.classCode is string && data.classCode.size() >= 2 && data.classCode.size() <= 40 &&
+             data.className is string && data.className.size() >= 2 && data.className.size() <= 120 &&
+             data.department is string && data.department.size() >= 2 && data.department.size() <= 100 &&
+             data.academicTerm is string && data.academicTerm.size() >= 2 && data.academicTerm.size() <= 60 &&
+             data.scheduleText is string && data.scheduleText.size() >= 2 && data.scheduleText.size() <= 120 &&
+             (!('trainerId' in data) || (data.trainerId is string && data.trainerId.size() <= 128)) &&
+             data.trainerName is string && data.trainerName.size() >= 2 && data.trainerName.size() <= 120 &&
+             isValidId(data.traineeId) &&
+             data.traineeName is string && data.traineeName.size() >= 2 && data.traineeName.size() <= 120 &&
+             data.traineeCode is string && data.traineeCode.size() >= 3 && data.traineeCode.size() <= 64 &&
+             data.enrolledByUid is string && data.enrolledByUid.size() >= 1 && data.enrolledByUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidAttendanceRecord(data) {
+      return isValidId(data.userId) &&
+             data.userName is string && data.userName.size() >= 2 && data.userName.size() <= 120 &&
+             isValidEmail(data.userEmail) &&
+             isValidRole(data.userRole) &&
+             data.classIdKey is string && data.classIdKey.size() >= 1 && data.classIdKey.size() <= 128 &&
+             data.className is string && data.className.size() >= 2 && data.className.size() <= 160 &&
+             (!('trainerId' in data) || (data.trainerId is string && data.trainerId.size() <= 128)) &&
+             data.attendanceDate is string && data.attendanceDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+             data.sessionType in ['MORNING', 'AFTERNOON'] &&
+             data.attendanceStatus in ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'] &&
+             data.approvalStatus in ['PENDING', 'APPROVED', 'REJECTED', 'RECORDED'] &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             data.submittedAt is timestamp && data.submittedAt <= request.time &&
+             (!('reviewedByUserId' in data) || (data.reviewedByUserId is string && data.reviewedByUserId.size() <= 128)) &&
+             (!('reviewedByName' in data) || (data.reviewedByName is string && data.reviewedByName.size() <= 120)) &&
+             (!('reviewNote' in data) || (data.reviewNote is string && data.reviewNote.size() <= 300)) &&
+             (!('reviewedAt' in data) || (data.reviewedAt is timestamp && data.reviewedAt <= request.time)) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEmailNotification(data) {
+      return isValidId(data.recipientUserId) &&
+             data.recipientName is string && data.recipientName.size() >= 2 && data.recipientName.size() <= 120 &&
+             isValidEmail(data.recipientEmail) &&
+             (!('trainerId' in data) || (data.trainerId is string && data.trainerId.size() <= 128)) &&
+             data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 240 &&
+             data.body is string && data.body.size() >= 5 && data.body.size() <= 4000 &&
+             (!('attendanceRecordId' in data) || (data.attendanceRecordId is string && data.attendanceRecordId.size() <= 200)) &&
+             data.statusLabel in ['QUEUED', 'SENT_VIA_CLIENT'] &&
+             isValidId(data.createdByUid) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             (!('dispatchedAt' in data) || (data.dispatchedAt is timestamp && data.dispatchedAt <= request.time)) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidActivityLog(data) {
+      return isValidId(data.actorUserId) &&
+             data.actorName is string && data.actorName.size() >= 2 && data.actorName.size() <= 120 &&
+             data.actorRole is string && data.actorRole.size() >= 2 && data.actorRole.size() <= 40 &&
+             data.actionType is string && data.actionType.size() >= 2 && data.actionType.size() <= 60 &&
+             data.targetSummary is string && data.targetSummary.size() >= 1 && data.targetSummary.size() <= 240 &&
+             data.details is string && data.details.size() >= 1 && data.details.size() <= 500 &&
+             data.timestamp is timestamp && data.timestamp <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(adminUid) && isValidAdminMarker(incoming()) &&
+                       incoming().userId == adminUid &&
+                       incoming().keys().hasAll(['userId', 'email', 'grantedByUid', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'grantedByUid', 'createdAt']) &&
+                       (
+                         isAdmin() ||
+                         (isBootstrappedAdmin() && request.auth.uid == adminUid) ||
+                         (
+                           request.auth.uid == adminUid &&
+                           request.auth.token.email_verified == true &&
+                           exists(/databases/$(database)/documents/users/$(adminUid)) &&
+                           get(/databases/$(database)/documents/users/$(adminUid)).data.role == 'ADMIN' &&
+                           'inviteId' in get(/databases/$(database)/documents/users/$(adminUid)).data &&
+                           exists(/databases/$(database)/documents/pre_registrations/$(get(/databases/$(database)/documents/users/$(adminUid)).data.inviteId)) &&
+                           get(/databases/$(database)/documents/pre_registrations/$(get(/databases/$(database)/documents/users/$(adminUid)).data.inviteId)).data.email == request.auth.token.email &&
+                           get(/databases/$(database)/documents/pre_registrations/$(get(/databases/$(database)/documents/users/$(adminUid)).data.inviteId)).data.role == 'ADMIN'
+                         )
+                       );
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminUid) && request.auth.uid != adminUid;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() && isValidId(userId) && isValidUser(incoming()) &&
+                       incoming().keys().hasAll([
+                         'userId', 'fullName', 'email', 'staffOrStudentId', 'role',
+                         'department', 'active', 'canSubmitAttendance', 'canViewReports',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'fullName', 'email', 'staffOrStudentId', 'role',
+                         'department', 'phone', 'active', 'canSubmitAttendance', 'canViewReports',
+                         'inviteId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       (
+                         isAdmin() ||
+                         (
+                           request.auth.uid == userId &&
+                           incoming().userId == request.auth.uid &&
+                           request.auth.token.email_verified == true &&
+                           incoming().email == request.auth.token.email &&
+                           (
+                             (isBootstrappedAdmin() && incoming().role == 'ADMIN') ||
+                             (
+                               !('inviteId' in incoming()) &&
+                               incoming().role in ['TRAINEE', 'OTHER_USER'] &&
+                               incoming().active == true &&
+                               incoming().canSubmitAttendance == true &&
+                               incoming().canViewReports == false
+                             ) ||
+                             (
+                               'inviteId' in incoming() &&
+                               isValidId(incoming().inviteId) &&
+                               exists(/databases/$(database)/documents/pre_registrations/$(incoming().inviteId)) &&
+                               get(/databases/$(database)/documents/pre_registrations/$(incoming().inviteId)).data.email == request.auth.token.email &&
+                               get(/databases/$(database)/documents/pre_registrations/$(incoming().inviteId)).data.role == incoming().role &&
+                               get(/databases/$(database)/documents/pre_registrations/$(incoming().inviteId)).data.active == incoming().active
+                             )
+                           )
+                         )
+                       );
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidUser(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().keys().hasOnly([
+                         'userId', 'fullName', 'email', 'staffOrStudentId', 'role',
+                         'department', 'phone', 'active', 'canSubmitAttendance', 'canViewReports',
+                         'inviteId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       (
+                         isAdmin() ||
+                         (
+                           request.auth.uid == userId &&
+                           incoming().role == existing().role &&
+                           incoming().active == existing().active &&
+                           incoming().canSubmitAttendance == existing().canSubmitAttendance &&
+                           incoming().canViewReports == existing().canViewReports &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'department', 'phone', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId) && request.auth.uid != userId;
+    }
+
+    match /pre_registrations/{inviteId} {
+      allow get: if isSignedIn() && isValidId(inviteId) && (
+        isAdmin() ||
+        (request.auth.token.email_verified == true && existing().email == request.auth.token.email)
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        (request.auth.token.email_verified == true && resource.data.email == request.auth.token.email)
+      );
+      allow create: if isAdmin() && isValidId(inviteId) && isValidPreRegistration(incoming()) &&
+                       incoming().keys().hasAll([
+                         'email', 'fullName', 'staffOrStudentId', 'role', 'department',
+                         'active', 'canSubmitAttendance', 'canViewReports', 'createdByUid',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'email', 'fullName', 'staffOrStudentId', 'role', 'department', 'phone',
+                         'active', 'canSubmitAttendance', 'canViewReports', 'createdByUid',
+                         'createdAt', 'updatedAt'
+                       ]);
+      allow update: if isAdmin() && isValidId(inviteId) && isValidPreRegistration(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().createdByUid == existing().createdByUid;
+      allow delete: if isSignedIn() && isValidId(inviteId) && (
+        isAdmin() ||
+        (request.auth.token.email_verified == true && existing().email == request.auth.token.email)
+      );
+    }
+
+    match /college_classes/{classId} {
+      allow get: if isSignedIn() && isValidId(classId) && (
+        isAdmin() ||
+        existing().trainerId == request.auth.uid ||
+        exists(/databases/$(database)/documents/class_enrollments/$(classId + '_' + request.auth.uid))
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.trainerId == request.auth.uid
+      );
+      allow create: if isAdmin() && isValidId(classId) && isValidCollegeClass(incoming()) &&
+                       incoming().keys().hasAll([
+                         'classCode', 'className', 'department', 'academicTerm',
+                         'scheduleText', 'trainerName', 'active', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'classCode', 'className', 'department', 'academicTerm',
+                         'scheduleText', 'trainerId', 'trainerName', 'active', 'createdAt', 'updatedAt'
+                       ]);
+      allow update: if isAdmin() && isValidId(classId) && isValidCollegeClass(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().keys().hasOnly([
+                         'classCode', 'className', 'department', 'academicTerm',
+                         'scheduleText', 'trainerId', 'trainerName', 'active', 'createdAt', 'updatedAt'
+                       ]);
+      allow delete: if isAdmin() && isValidId(classId);
+    }
+
+    match /class_enrollments/{enrollmentId} {
+      allow get: if isSignedIn() && isValidId(enrollmentId) && (
+        isAdmin() ||
+        existing().traineeId == request.auth.uid ||
+        existing().trainerId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.traineeId == request.auth.uid ||
+        resource.data.trainerId == request.auth.uid
+      );
+      allow create: if isAdmin() && isValidId(enrollmentId) && isValidEnrollment(incoming()) &&
+                       enrollmentId == (incoming().classId + '_' + incoming().traineeId) &&
+                       exists(/databases/$(database)/documents/college_classes/$(incoming().classId)) &&
+                       incoming().keys().hasAll([
+                         'classId', 'classCode', 'className', 'department', 'academicTerm',
+                         'scheduleText', 'trainerName', 'traineeId', 'traineeName',
+                         'traineeCode', 'enrolledByUid', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'classId', 'classCode', 'className', 'department', 'academicTerm',
+                         'scheduleText', 'trainerId', 'trainerName', 'traineeId', 'traineeName',
+                         'traineeCode', 'enrolledByUid', 'createdAt'
+                       ]);
+      allow update: if isAdmin() && isValidId(enrollmentId) && isValidEnrollment(incoming()) &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(enrollmentId);
+    }
+
+    match /attendance_records/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (
+        isAdmin() ||
+        existing().userId == request.auth.uid ||
+        (existing().trainerId == request.auth.uid && existing().userRole == 'TRAINEE')
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.userId == request.auth.uid ||
+        (resource.data.trainerId == request.auth.uid && resource.data.userRole == 'TRAINEE')
+      );
+      allow create: if isSignedIn() && isValidId(recordId) && isValidAttendanceRecord(incoming()) &&
+                       incoming().keys().hasAll([
+                         'userId', 'userName', 'userEmail', 'userRole', 'classIdKey',
+                         'className', 'attendanceDate', 'sessionType', 'attendanceStatus',
+                         'approvalStatus', 'submittedAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'userName', 'userEmail', 'userRole', 'classIdKey',
+                         'className', 'trainerId', 'attendanceDate', 'sessionType', 'attendanceStatus',
+                         'approvalStatus', 'notes', 'submittedAt', 'reviewedByUserId',
+                         'reviewedByName', 'reviewNote', 'reviewedAt', 'updatedAt'
+                       ]) &&
+                       (
+                         isAdmin() ||
+                         (
+                           incoming().userId == request.auth.uid &&
+                           recordId == (request.auth.uid + '_' + incoming().attendanceDate + '_' + incoming().sessionType + '_' + incoming().classIdKey) &&
+                           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true &&
+                           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.canSubmitAttendance == true &&
+                           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == incoming().userRole &&
+                           (
+                             (
+                               incoming().userRole == 'TRAINEE' &&
+                               incoming().approvalStatus == 'PENDING' &&
+                               exists(/databases/$(database)/documents/class_enrollments/$(incoming().classIdKey + '_' + request.auth.uid))
+                             ) ||
+                             (
+                               incoming().userRole != 'TRAINEE' &&
+                               incoming().approvalStatus == 'RECORDED' &&
+                               incoming().classIdKey == 'personal'
+                             )
+                           )
+                         )
+                       );
+
+      allow update: if isSignedIn() && isValidId(recordId) && isValidAttendanceRecord(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().submittedAt == existing().submittedAt &&
+                       incoming().attendanceDate == existing().attendanceDate &&
+                       incoming().sessionType == existing().sessionType &&
+                       incoming().classIdKey == existing().classIdKey &&
+                       (
+                         isAdmin() ||
+                         (
+                           existing().trainerId == request.auth.uid &&
+                           existing().userRole == 'TRAINEE' &&
+                           existing().approvalStatus == 'PENDING' &&
+                           incoming().approvalStatus in ['APPROVED', 'REJECTED'] &&
+                           incoming().reviewedByUserId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'approvalStatus', 'reviewedByUserId', 'reviewedByName',
+                             'reviewNote', 'reviewedAt', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(recordId);
+    }
+
+    match /email_notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (
+        isAdmin() ||
+        existing().recipientUserId == request.auth.uid ||
+        existing().trainerId == request.auth.uid ||
+        existing().createdByUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.recipientUserId == request.auth.uid ||
+        resource.data.trainerId == request.auth.uid ||
+        resource.data.createdByUid == request.auth.uid
+      );
+      allow create: if isSignedIn() && isValidId(notificationId) && isValidEmailNotification(incoming()) &&
+                       incoming().keys().hasAll([
+                         'recipientUserId', 'recipientName', 'recipientEmail',
+                         'subject', 'body', 'statusLabel', 'createdByUid',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'recipientUserId', 'recipientName', 'recipientEmail', 'trainerId',
+                         'subject', 'body', 'attendanceRecordId', 'statusLabel',
+                         'createdByUid', 'createdAt', 'dispatchedAt', 'updatedAt'
+                       ]) &&
+                       (
+                         isAdmin() ||
+                         (
+                           incoming().createdByUid == request.auth.uid &&
+                           incoming().trainerId == request.auth.uid &&
+                           incoming().statusLabel == 'QUEUED'
+                         )
+                       );
+      allow update: if isSignedIn() && isValidId(notificationId) && isValidEmailNotification(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().recipientUserId == existing().recipientUserId &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       (
+                         isAdmin() ||
+                         (
+                           (existing().trainerId == request.auth.uid || existing().recipientUserId == request.auth.uid) &&
+                           incoming().statusLabel == 'SENT_VIA_CLIENT' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['statusLabel', 'dispatchedAt', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin() && isValidId(notificationId);
+    }
+
+    match /activity_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(logId) && isValidActivityLog(incoming()) &&
+                       incoming().actorUserId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'actorUserId', 'actorName', 'actorRole', 'actionType',
+                         'targetSummary', 'details', 'timestamp'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'actorUserId', 'actorName', 'actorRole', 'actionType',
+                         'targetSummary', 'details', 'timestamp'
+                       ]);
+      allow update, delete: if false;
+    }
+  }
+}

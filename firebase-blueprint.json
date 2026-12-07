@@ -1,0 +1,191 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Authoritative administrator marker document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Administrator Firebase Auth UID" },
+        "email": { "type": "string", "description": "Administrator verified email" },
+        "grantedByUid": { "type": "string", "description": "UID of admin who granted role" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "email", "grantedByUid", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered Daro Lebu TVET user profile with role and access permissions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "fullName": { "type": "string", "description": "Full display name" },
+        "email": { "type": "string", "description": "College or Google email address" },
+        "staffOrStudentId": { "type": "string", "description": "College Staff or Trainee ID" },
+        "role": { "type": "string", "enum": ["ADMIN", "TRAINER", "TRAINEE", "OTHER_USER"] },
+        "department": { "type": "string", "description": "Academic department or office" },
+        "phone": { "type": "string", "description": "Optional phone number" },
+        "active": { "type": "boolean", "description": "Whether account is active" },
+        "canSubmitAttendance": { "type": "boolean" },
+        "canViewReports": { "type": "boolean" },
+        "inviteId": { "type": "string", "description": "Optional pre-registration invite ID" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "email", "staffOrStudentId", "role", "department", "active", "canSubmitAttendance", "canViewReports", "createdAt", "updatedAt"]
+    },
+    "PreRegistration": {
+      "title": "PreRegistration",
+      "description": "Admin-created user registration invite awaiting the user's first Google Sign-In.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "fullName": { "type": "string" },
+        "staffOrStudentId": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "TRAINER", "TRAINEE", "OTHER_USER"] },
+        "department": { "type": "string" },
+        "phone": { "type": "string" },
+        "active": { "type": "boolean" },
+        "canSubmitAttendance": { "type": "boolean" },
+        "canViewReports": { "type": "boolean" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "fullName", "staffOrStudentId", "role", "department", "active", "canSubmitAttendance", "canViewReports", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "CollegeClass": {
+      "title": "CollegeClass",
+      "description": "TVET class created by Administrator with an assigned Trainer.",
+      "type": "object",
+      "properties": {
+        "classCode": { "type": "string" },
+        "className": { "type": "string" },
+        "department": { "type": "string" },
+        "academicTerm": { "type": "string" },
+        "scheduleText": { "type": "string" },
+        "trainerId": { "type": "string" },
+        "trainerName": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classCode", "className", "department", "academicTerm", "scheduleText", "trainerName", "active", "createdAt", "updatedAt"]
+    },
+    "ClassEnrollment": {
+      "title": "ClassEnrollment",
+      "description": "Enrollment linking a Trainee to an assigned CollegeClass.",
+      "type": "object",
+      "properties": {
+        "classId": { "type": "string" },
+        "classCode": { "type": "string" },
+        "className": { "type": "string" },
+        "department": { "type": "string" },
+        "academicTerm": { "type": "string" },
+        "scheduleText": { "type": "string" },
+        "trainerId": { "type": "string" },
+        "trainerName": { "type": "string" },
+        "traineeId": { "type": "string" },
+        "traineeName": { "type": "string" },
+        "traineeCode": { "type": "string" },
+        "enrolledByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classId", "classCode", "className", "department", "academicTerm", "scheduleText", "trainerName", "traineeId", "traineeName", "traineeCode", "enrolledByUid", "createdAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily morning or afternoon attendance submission with deterministic duplicate-free ID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "userRole": { "type": "string", "enum": ["ADMIN", "TRAINER", "TRAINEE", "OTHER_USER"] },
+        "classIdKey": { "type": "string" },
+        "className": { "type": "string" },
+        "trainerId": { "type": "string" },
+        "attendanceDate": { "type": "string" },
+        "sessionType": { "type": "string", "enum": ["MORNING", "AFTERNOON"] },
+        "attendanceStatus": { "type": "string", "enum": ["PRESENT", "LATE", "ABSENT", "EXCUSED"] },
+        "approvalStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "RECORDED"] },
+        "notes": { "type": "string" },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "reviewedByUserId": { "type": "string" },
+        "reviewedByName": { "type": "string" },
+        "reviewNote": { "type": "string" },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "userEmail", "userRole", "classIdKey", "className", "attendanceDate", "sessionType", "attendanceStatus", "approvalStatus", "submittedAt", "updatedAt"]
+    },
+    "EmailNotification": {
+      "title": "EmailNotification",
+      "description": "Automated email notification record generated on attendance approval/rejection.",
+      "type": "object",
+      "properties": {
+        "recipientUserId": { "type": "string" },
+        "recipientName": { "type": "string" },
+        "recipientEmail": { "type": "string" },
+        "trainerId": { "type": "string" },
+        "subject": { "type": "string" },
+        "body": { "type": "string" },
+        "attendanceRecordId": { "type": "string" },
+        "statusLabel": { "type": "string", "enum": ["QUEUED", "SENT_VIA_CLIENT"] },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "dispatchedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUserId", "recipientName", "recipientEmail", "subject", "body", "statusLabel", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable system audit log entry.",
+      "type": "object",
+      "properties": {
+        "actorUserId": { "type": "string" },
+        "actorName": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "actionType": { "type": "string" },
+        "targetSummary": { "type": "string" },
+        "details": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUserId", "actorName", "actorRole", "actionType", "targetSummary", "details", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Authoritative administrator markers"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles scoped by Firebase Auth UID"
+    },
+    "/pre_registrations/{inviteId}": {
+      "schema": { "$ref": "#/entities/PreRegistration" },
+      "description": "Admin-provisioned invites matched by email on Google Sign-In"
+    },
+    "/college_classes/{classId}": {
+      "schema": { "$ref": "#/entities/CollegeClass" },
+      "description": "TVET classes and trainer assignments"
+    },
+    "/class_enrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/ClassEnrollment" },
+      "description": "Trainee class enrollments"
+    },
+    "/attendance_records/{recordId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily morning and afternoon attendance records"
+    },
+    "/email_notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/EmailNotification" },
+      "description": "Email notifications for attendance status updates"
+    },
+    "/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "System-wide activity audit logs"
+    }
+  }
+}
